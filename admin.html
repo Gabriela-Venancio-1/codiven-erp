@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CODIVEN ERP — Panel Administrativo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at top right, rgba(249, 115, 22, 0.14), transparent 40%),
+                  #09090b;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #f97316; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px -6px rgba(249, 115, 22, 0.6);
+    }
+    .glass-card {
+      background: rgba(17, 17, 20, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #ticket-print-area, #ticket-print-area * { visibility: visible !important; }
+      #ticket-print-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 12px !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        const raw = localStorage.getItem('erp_active_user');
+        const user = raw ? JSON.parse(raw) : null;
+        if (!user || !user.id) {
+          localStorage.removeItem('erp_active_user');
+          window.location.replace('login.html');
+        }
+      } catch (e) {
+        localStorage.removeItem('erp_active_user');
+        window.location.replace('login.html');
+      }
+    })();
+  </script>
+</head>
+<body class="text-white antialiased min-h-screen flex flex-col" id="app-body">
+
+  <!-- Header -->
+  <header class="bg-black/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-[1700px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3.5">
+        <div class="bg-zinc-950 border border-orange-500/40 p-1.5 rounded-xl flex items-center justify-center h-11 w-14 overflow-hidden">
+          <img
+            src="assets/logo-codiven.jpg"
+            alt="CODIVEN"
+            class="h-full w-full object-contain"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+          />
+          <i class="fa-solid fa-hammer text-orange-500 text-lg hidden"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base tracking-tight text-white">CODIVEN</h1>
+            <span class="px-2 py-0.5 text-[10px] uppercase font-extrabold bg-orange-500/15 text-orange-400 border border-orange-500/30 rounded-md tracking-wider">
+              ERP
+            </span>
+          </div>
+          <p class="text-xs text-zinc-300 flex items-center gap-2">
+            <span>Remodelación y Mantenimiento</span>
+            <span class="w-1 h-1 bg-orange-500 rounded-full"></span>
+            <span class="text-orange-400 font-semibold">Activo</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-5 text-xs">
+        <div class="hidden xl:flex items-center gap-6 border-r border-white/10 pr-6">
+          <div>
+            <span class="text-zinc-400 block text-[10px] uppercase font-bold">Salud del Negocio</span>
+            <span class="text-white font-bold flex items-center text-sm">
+              <i class="fa-solid fa-heart-pulse mr-1.5 text-orange-500"></i> Óptima (98%)
+            </span>
+          </div>
+          <div>
+            <span class="text-zinc-400 block text-[10px] uppercase font-bold">Ventas Hoy</span>
+            <span class="text-orange-400 font-extrabold text-sm" id="header-today-sales">$0.00</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2.5">
+            <div id="user-initials" class="w-9 h-9 rounded-full bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400 font-extrabold text-xs uppercase">
+              AD
+            </div>
+            <div class="hidden md:block leading-tight">
+              <p id="user-name-display" class="font-bold text-white text-xs">Admin</p>
+              <p id="user-role-display" class="text-[11px] text-zinc-400">Rol</p>
+            </div>
+          </div>
+          <button onclick="logout()" class="text-zinc-300 hover:text-orange-400 transition pl-3 border-l border-white/10" title="Cerrar Sesión">
+            <i class="fa-solid fa-arrow-right-from-bracket text-base"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-zinc-950/90 backdrop-blur-md border-b border-white/10 sticky top-16 z-30">
+    <div class="max-w-[1700px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex space-x-2 overflow-x-auto py-2.5" id="nav-tabs">
+        <button data-tab="tab-dashboard" class="tab-btn active px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap">
+          <i class="fa-solid fa-chart-line mr-2"></i> Dashboard & Salud
+        </button>
+        <button data-tab="tab-inventory" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap">
+          <i class="fa-solid fa-warehouse mr-2"></i> Inventario & Stock
+        </button>
+        <button data-tab="tab-pos" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap">
+          <i class="fa-solid fa-cash-register mr-2"></i> Venta Presencial (POS)
+        </button>
+        <button data-tab="tab-quotes" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap">
+          <i class="fa-solid fa-file-invoice-dollar mr-2"></i> Cotizaciones
+        </button>
+        <button data-tab="tab-orders" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap relative">
+          <i class="fa-solid fa-truck-fast mr-2"></i> Pedidos & Envíos
+          <span id="badge-pending-orders" class="ml-2 px-1.5 py-0.5 text-[10px] bg-orange-500/20 text-orange-300 border border-orange-500/40 rounded-full font-bold">0</span>
+        </button>
+        <button data-tab="tab-cash" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap">
+          <i class="fa-solid fa-vault mr-2"></i> Corte de Caja
+        </button>
+        <button data-tab="tab-customers" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-900 transition flex items-center whitespace-nowrap">
+          <i class="fa-solid fa-users mr-2"></i> Clientes Frecuentes
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-[1700px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+    <!-- 1. Dashboard -->
+    <section id="tab-dashboard" class="tab-content space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="glass-card p-5 rounded-2xl flex flex-col justify-between">
+          <div class="flex items-center justify-between text-zinc-300">
+            <span class="text-xs font-bold uppercase tracking-wider">Ventas Hoy</span>
+            <div class="p-2 bg-orange-500/15 text-orange-400 rounded-xl"><i class="fa-solid fa-dollar-sign"></i></div>
+          </div>
+          <div class="mt-3">
+            <p class="text-2xl font-extrabold text-white" id="dash-kpi-today">$0.00</p>
+            <p class="text-xs text-orange-400 font-semibold mt-1"><i class="fa-solid fa-arrow-trend-up mr-1"></i> Corte en tiempo real</p>
+          </div>
+        </div>
+
+        <div class="glass-card p-5 rounded-2xl flex flex-col justify-between">
+          <div class="flex items-center justify-between text-zinc-300">
+            <span class="text-xs font-bold uppercase tracking-wider">Ventas del Mes</span>
+            <div class="p-2 bg-white/10 text-white rounded-xl"><i class="fa-solid fa-calendar-check"></i></div>
+          </div>
+          <div class="mt-3">
+            <p class="text-2xl font-extrabold text-white" id="dash-kpi-month">$0.00</p>
+            <p class="text-xs text-zinc-400 font-medium mt-1">Acumulado mensual</p>
+          </div>
+        </div>
+
+        <div class="glass-card p-5 rounded-2xl flex flex-col justify-between">
+          <div class="flex items-center justify-between text-zinc-300">
+            <span class="text-xs font-bold uppercase tracking-wider">Unidades en Stock</span>
+            <div class="p-2 bg-orange-500/15 text-orange-400 rounded-xl"><i class="fa-solid fa-boxes-packing"></i></div>
+          </div>
+          <div class="mt-3">
+            <p class="text-2xl font-extrabold text-white" id="dash-kpi-stock-total">0</p>
+            <p class="text-xs text-zinc-300 mt-1" id="dash-kpi-val-total">Valor: $0.00</p>
+          </div>
+        </div>
+
+        <div class="glass-card p-5 rounded-2xl flex flex-col justify-between">
+          <div class="flex items-center justify-between text-zinc-300">
+            <span class="text-xs font-bold uppercase tracking-wider">Agotados</span>
+            <div class="p-2 bg-white/10 text-orange-400 rounded-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
+          </div>
+          <div class="mt-3">
+            <p class="text-2xl font-extrabold text-orange-400" id="dash-kpi-out-stock">0</p>
+            <p class="text-xs text-zinc-400 font-semibold mt-1">Sin existencia</p>
+          </div>
+        </div>
+
+        <div class="glass-card p-5 rounded-2xl flex flex-col justify-between">
+          <div class="flex items-center justify-between text-zinc-300">
+            <span class="text-xs font-bold uppercase tracking-wider">Pedidos Activos</span>
+            <div class="p-2 bg-orange-500/15 text-orange-400 rounded-xl"><i class="fa-solid fa-truck-ramp-box"></i></div>
+          </div>
+          <div class="mt-3">
+            <p class="text-2xl font-extrabold text-white" id="dash-kpi-active-orders">0</p>
+            <p class="text-xs text-orange-400 font-semibold mt-1">Logística CODIVEN</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 glass-card p-6 rounded-2xl flex flex-col justify-between">
+          <div class="flex justify-between items-center mb-4">
+            <div>
+              <h3 class="font-bold text-base text-white">Rendimiento de Ventas</h3>
+              <p class="text-xs text-zinc-400">Flujo semanal y cierre del turno</p>
+            </div>
+            <span class="px-3 py-1 bg-orange-500/15 text-orange-400 border border-orange-500/30 text-xs font-bold rounded-lg">
+              Corte Diario
+            </span>
+          </div>
+          <div class="relative h-[320px] w-full">
+            <canvas id="salesChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between">
+          <div>
+            <h3 class="font-bold text-base text-white mb-1">Diagnóstico Operativo</h3>
+            <p class="text-xs text-zinc-400 mb-6">Indicadores clave de almacén y operación</p>
+            <div class="space-y-5">
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1.5">
+                  <span class="text-zinc-200">Margen Operativo</span>
+                  <span class="text-orange-400">34.5%</span>
+                </div>
+                <div class="w-full bg-zinc-800 rounded-full h-2.5">
+                  <div class="bg-orange-500 h-2.5 rounded-full" style="width: 78%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1.5">
+                  <span class="text-zinc-200">Disponibilidad Inventario</span>
+                  <span class="text-white" id="health-stock-percent">0%</span>
+                </div>
+                <div class="w-full bg-zinc-800 rounded-full h-2.5">
+                  <div id="health-stock-bar" class="bg-white h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1.5">
+                  <span class="text-zinc-200">Conversión de Cotizaciones</span>
+                  <span class="text-orange-400">68%</span>
+                </div>
+                <div class="w-full bg-zinc-800 rounded-full h-2.5">
+                  <div class="bg-orange-400 h-2.5 rounded-full" style="width: 68%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Inventory -->
+    <section id="tab-inventory" class="tab-content hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4">
+        <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
+          <div class="relative w-full max-w-md">
+            <input type="text" id="inv-search" placeholder="Buscar por código, clave, color o nombre..." class="w-full pl-9 pr-4 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white placeholder-zinc-500 outline-none focus:border-orange-500" />
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-zinc-400"></i>
+          </div>
+          <select id="inv-filter-status" class="px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs font-semibold text-white outline-none focus:border-orange-500">
+            <option value="all">Todos los estados</option>
+            <option value="normal">Stock Normal (10+)</option>
+            <option value="low">Stock Bajo (1–9)</option>
+            <option value="out">Agotados (0)</option>
+          </select>
+        </div>
+        <button id="btn-add-product" class="px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-orange-500/20 transition flex items-center">
+          <i class="fa-solid fa-plus mr-1.5"></i> Añadir Producto
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead class="bg-black/80 uppercase text-[10px] text-zinc-300 border-b border-white/10">
+              <tr>
+                <th class="py-3 px-4">Código / Clave</th>
+                <th class="py-3 px-4">Producto</th>
+                <th class="py-3 px-4">Color / Altura</th>
+                <th class="py-3 px-4 text-right">Precio Púb.</th>
+                <th class="py-3 px-4 text-center">Estado</th>
+                <th class="py-3 px-4 text-center">Stock</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="inv-table-body" class="divide-y divide-white/10 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. POS -->
+    <section id="tab-pos" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="glass-card p-4 rounded-2xl flex items-center gap-3">
+            <div class="relative flex-1">
+              <input type="text" id="pos-search" placeholder="Buscar producto en catálogo para venta..." class="w-full pl-9 pr-4 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white placeholder-zinc-500 outline-none focus:border-orange-500" />
+              <i class="fa-solid fa-barcode absolute left-3 top-2.5 text-zinc-400"></i>
+            </div>
+          </div>
+          <div id="pos-product-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[620px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="lg:col-span-5 glass-card rounded-2xl p-5 flex flex-col justify-between min-h-[650px]">
+          <div>
+            <div class="border-b border-white/10 pb-4 mb-4 space-y-3">
+              <div class="flex justify-between items-center">
+                <h2 class="font-extrabold text-sm uppercase text-white">
+                  <i class="fa-solid fa-receipt mr-2 text-orange-400"></i> Ticket de Venta
+                </h2>
+                <button id="pos-clear-btn" class="text-xs text-orange-400 hover:text-white font-bold">Vaciar</button>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Cliente</label>
+                <select id="pos-customer-select" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500">
+                  <option value="0">Mostrador (Sin Descuento)</option>
+                </select>
+                <div id="pos-discount-badge" class="hidden mt-2 p-2 bg-orange-500/15 border border-orange-500/40 rounded-xl text-xs text-orange-300 font-semibold">
+                  <i class="fa-solid fa-certificate mr-1"></i> Cliente Frecuente: 10% de descuento aplicado
+                </div>
+              </div>
+            </div>
+
+            <div id="pos-cart-items" class="space-y-2 max-h-[280px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="border-t border-white/10 pt-4 mt-4 space-y-3">
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between text-zinc-300">
+                <span>Subtotal</span>
+                <span id="pos-subtotal" class="font-bold text-white">$0.00</span>
+              </div>
+              <div class="flex justify-between text-zinc-300">
+                <span>Descuento</span>
+                <span id="pos-discount" class="font-bold text-orange-400">-$0.00</span>
+              </div>
+              <div class="flex justify-between text-zinc-300">
+                <span>IVA (16%)</span>
+                <span id="pos-tax" class="font-bold text-white">$0.00</span>
+              </div>
+              <div class="flex justify-between text-base font-extrabold pt-2 border-t border-white/10">
+                <span>Total</span>
+                <span id="pos-total" class="text-orange-400">$0.00</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1.5">Método de Pago</label>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl bg-black border border-zinc-700 cursor-pointer">
+                  <input type="radio" name="pay_method" value="Efectivo" checked class="accent-orange-500" />
+                  <span>Efectivo</span>
+                </label>
+                <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl bg-black border border-zinc-700 cursor-pointer">
+                  <input type="radio" name="pay_method" value="Tarjeta" class="accent-orange-500" />
+                  <span>Tarjeta</span>
+                </label>
+                <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl bg-black border border-zinc-700 cursor-pointer">
+                  <input type="radio" name="pay_method" value="Transferencia" class="accent-orange-500" />
+                  <span>Transf.</span>
+                </label>
+              </div>
+            </div>
+
+            <button id="pos-submit-btn" disabled class="w-full py-3 bg-orange-500 hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold rounded-xl shadow-lg shadow-orange-500/20 transition text-sm">
+              <i class="fa-solid fa-check-circle mr-1.5"></i> Cobrar y Generar Ticket
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Quotes -->
+    <section id="tab-quotes" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 glass-card p-6 rounded-2xl space-y-4">
+          <h2 class="font-extrabold text-sm uppercase text-white">Nueva Cotización</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Nombre del Cliente</label>
+              <input type="text" id="quote-client-name" placeholder="Ej. Constructora Norte" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Vigencia (días)</label>
+              <input type="number" id="quote-validity" value="15" min="1" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div class="sm:col-span-8">
+              <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Producto</label>
+              <select id="quote-product-select" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Cant.</label>
+              <input type="number" id="quote-prod-qty" value="1" min="1" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <button id="quote-add-item-btn" class="w-full py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition">Añadir</button>
+            </div>
+          </div>
+
+          <div class="border border-white/10 rounded-xl overflow-hidden">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-black/80 text-[10px] uppercase text-zinc-300">
+                <tr>
+                  <th class="py-2 px-3">Producto</th>
+                  <th class="py-2 px-3 text-center">Cant.</th>
+                  <th class="py-2 px-3 text-right">Subtotal</th>
+                  <th class="py-2 px-3 text-center">Quitar</th>
+                </tr>
+              </thead>
+              <tbody id="quote-items-body" class="divide-y divide-white/10">
+                <tr><td colspan="4" class="text-center py-4 text-zinc-400">Sin artículos agregados</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button id="quote-save-btn" class="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition">Guardar Cotización</button>
+            <button id="quote-convert-pos" class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition">Enviar al POS</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 glass-card p-6 rounded-2xl space-y-4">
+          <h2 class="font-extrabold text-sm uppercase text-white">Cotizaciones Recientes</h2>
+          <div id="quotes-list-container" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Orders -->
+    <section id="tab-orders" class="tab-content hidden space-y-6">
+      <div class="glass-card p-6 rounded-2xl">
+        <h2 class="font-extrabold text-sm uppercase text-white mb-4">Registrar Pedido / Envío</h2>
+        <form id="new-order-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Origen / Sucursal</label>
+            <input type="text" id="order-origen" required placeholder="Sucursal Central" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Distancia (km)</label>
+            <input type="number" step="0.1" id="order-km" value="5" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Tiempo Estimado</label>
+            <input type="text" id="order-tiempo" placeholder="35 min" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Nota / Dirección</label>
+            <input type="text" id="order-nota" placeholder="Referencias de entrega" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+          </div>
+          <button type="submit" class="py-2.5 px-4 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition">Crear Pedido</button>
+        </form>
+      </div>
+
+      <div id="orders-cards-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- 6. Cash Cut -->
+    <section id="tab-cash" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 glass-card p-6 rounded-2xl space-y-4">
+          <h2 class="font-extrabold text-sm uppercase text-white">Cierre de Turno</h2>
+          <div class="space-y-2 text-xs">
+            <div class="flex justify-between p-3 bg-black/60 rounded-xl border border-white/10">
+              <span class="text-zinc-300">Fondo Inicial de Caja</span>
+              <span class="font-bold text-white">$1500.00</span>
+            </div>
+            <div class="flex justify-between p-3 bg-black/60 rounded-xl border border-white/10">
+              <span class="text-zinc-300">Ventas en Efectivo (Hoy)</span>
+              <span id="cash-shift-cash" class="font-bold text-orange-400">$0.00</span>
+            </div>
+            <div class="flex justify-between p-3 bg-black/60 rounded-xl border border-white/10">
+              <span class="text-zinc-300">Tarjeta / Transferencia (Hoy)</span>
+              <span id="cash-shift-card" class="font-bold text-white">$0.00</span>
+            </div>
+            <div class="flex justify-between p-3 bg-orange-500/15 rounded-xl border border-orange-500/40">
+              <span class="font-bold text-orange-300">Efectivo Esperado en Caja</span>
+              <span id="cash-expected-total" class="font-extrabold text-white">$1500.00</span>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2">
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase">Efectivo Contado Físicamente</label>
+            <input type="number" step="0.01" id="cash-counted-input" placeholder="0.00" class="w-full px-3 py-2.5 bg-black border border-zinc-700 rounded-xl text-sm text-white outline-none focus:border-orange-500" />
+            <button id="btn-execute-cut" class="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition">Registrar Corte de Caja</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 glass-card p-6 rounded-2xl">
+          <h2 class="font-extrabold text-sm uppercase text-white mb-4">Historial de Cortes</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-black/80 text-[10px] uppercase text-zinc-300 border-b border-white/10">
+                <tr>
+                  <th class="py-2.5 px-3">Fecha</th>
+                  <th class="py-2.5 px-3 text-right">Efectivo Real</th>
+                  <th class="py-2.5 px-3 text-right">Diferencia</th>
+                  <th class="py-2.5 px-3 text-center">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="cash-cuts-history-body" class="divide-y divide-white/10"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Customers -->
+    <section id="tab-customers" class="tab-content hidden space-y-6">
+      <div class="glass-card p-6 rounded-2xl">
+        <h2 class="font-extrabold text-sm uppercase text-white mb-4">Nuevo Cliente</h2>
+        <form id="new-customer-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Nombre / Razón Social</label>
+            <input type="text" id="cust-name" required placeholder="Ej. Ferretería San Juan" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Teléfono o Correo</label>
+            <input type="text" id="cust-contact" placeholder="55 1234 5678" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-xs text-white outline-none focus:border-orange-500" />
+          </div>
+          <button type="submit" class="py-2.5 px-4 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition">Agregar Cliente</button>
+        </form>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-black/80 text-[10px] uppercase text-zinc-300 border-b border-white/10">
+              <tr>
+                <th class="py-3 px-4">Cliente</th>
+                <th class="py-3 px-4">Contacto</th>
+                <th class="py-3 px-4 text-center">Compras del Mes</th>
+                <th class="py-3 px-4 text-right">Total Acumulado</th>
+              </tr>
+            </thead>
+            <tbody id="customers-table-body" class="divide-y divide-white/10"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Producto -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-lg rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-white/10 pb-3">
+        <h3 id="modal-title" class="font-extrabold text-base text-white">Añadir Producto</h3>
+        <button id="modal-close-btn" class="text-zinc-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <form id="product-form" class="space-y-3 text-xs">
+        <input type="hidden" id="form-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Código de Barras</label>
+            <input type="text" id="form-codigo" required class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Clave</label>
+            <input type="text" id="form-clave" required class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Nombre del Producto</label>
+          <input type="text" id="form-nombre" required class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Color</label>
+            <input type="text" id="form-color" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Altura / Medida</label>
+            <input type="text" id="form-altura" class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Precio Público</label>
+            <input type="number" step="0.01" id="form-precio" required class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-zinc-300 uppercase mb-1">Stock</label>
+            <input type="number" id="form-stock" required class="w-full px-3 py-2 bg-black border border-zinc-700 rounded-xl text-white outline-none focus:border-orange-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-white/10">
+          <button type="button" id="btn-cancel-modal" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-bold">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-orange-500 hover:bg-orange-600 rounded-xl font-bold text-white">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Ticket de Compra -->
+  <div id="ticket-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-5 space-y-4">
+      <div id="ticket-print-area" class="bg-white text-black rounded-xl p-5 font-mono text-xs space-y-3">
+        <div class="text-center border-b border-dashed border-zinc-400 pb-3">
+          <h3 class="text-base font-extrabold tracking-wider">CODIVEN</h3>
+          <p class="text-[11px]">Remodelación y Mantenimiento</p>
+          <p class="text-[10px] text-zinc-600 mt-1" id="ticket-date"></p>
+          <p class="text-[11px] font-bold mt-1">Folio: <span id="ticket-folio"></span></p>
+        </div>
+
+        <div class="text-[11px] space-y-0.5 border-b border-dashed border-zinc-400 pb-2">
+          <p><strong>Cajero:</strong> <span id="ticket-cashier"></span></p>
+          <p><strong>Cliente:</strong> <span id="ticket-customer"></span></p>
+          <p><strong>Pago:</strong> <span id="ticket-method"></span></p>
+        </div>
+
+        <table class="w-full text-[11px]">
+          <thead>
+            <tr class="border-b border-dashed border-zinc-400">
+              <th class="text-left py-1">Cant</th>
+              <th class="text-left py-1">Artículo</th>
+              <th class="text-right py-1">Importe</th>
+            </tr>
+          </thead>
+          <tbody id="ticket-items-body"></tbody>
+        </table>
+
+        <div class="border-t border-dashed border-zinc-400 pt-2 space-y-1 text-[11px]">
+          <div class="flex justify-between"><span>Subtotal:</span><span id="ticket-subtotal"></span></div>
+          <div class="flex justify-between"><span>Descuento:</span><span id="ticket-discount"></span></div>
+          <div class="flex justify-between"><span>IVA (16%):</span><span id="ticket-iva"></span></div>
+          <div class="flex justify-between text-sm font-extrabold pt-1 border-t border-zinc-300">
+            <span>TOTAL:</span><span id="ticket-total"></span>
+          </div>
+        </div>
+
+        <p class="text-center text-[10px] text-zinc-600 pt-2 border-t border-dashed border-zinc-400">
+          ¡Gracias por su compra en CODIVEN!
+        </p>
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btn-print-ticket" class="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition">
+          <i class="fa-solid fa-print mr-1.5"></i> Imprimir Ticket
+        </button>
+        <button id="btn-close-ticket" class="px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-zinc-900 border border-orange-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs font-bold opacity-0 pointer-events-none transition-opacity duration-300">
+    <i id="toast-icon" class="fa-solid fa-circle-check text-orange-400 text-base"></i>
+    <span id="toast-msg">Listo</span>
+  </div>
+
+  <script src="js/admin.js"></script>
+</body>
+</html>

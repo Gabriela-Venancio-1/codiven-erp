@@ -1,0 +1,15 @@
+{
+  "name": "codiven-erp",
+  "version": "1.0.0",
+  "description": "Sistema ERP CODIVEN para ferreteria",
+  "main": "js/server.js",
+  "scripts": {
+    "start": "node js/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "pg": "^8.13.1"
+  }
+}
