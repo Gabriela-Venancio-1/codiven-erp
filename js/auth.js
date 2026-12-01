@@ -1,5 +1,5 @@
 // js/auth.js
-const API_URL = 'const API_URL = '/api';';
+const API_URL = '/api';
 
 document.addEventListener('DOMContentLoaded', () => {
   try {
