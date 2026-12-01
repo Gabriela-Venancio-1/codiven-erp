@@ -1,5 +1,5 @@
 // js/admin.js
-const API_URL = 'http://localhost:3000/api';
+const API_URL = '/api';
 
 const FALLBACK_PRODUCTS = [
   { id: 1, codigo_barras: '10232', clave: 'ATX-12', nombre: 'Arco profesional extrapesado 12" Truper Expert', color: 'Naranja / Negro', altura: '12" (300 mm)', precio_publico: 395.00, stock: 15 },
